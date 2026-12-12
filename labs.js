@@ -1,0 +1,359 @@
+import { adderDrawing, circuitDrawing, processorDrawing, turtleDrawing } from './drawings.js';
+import { Machine, arithmeticProgram, countdownProgram, compileTurtle, formatInstruction } from './machine.js';
+
+import { escapeHTML, section, tiles, tile, action, panel, bind } from './lab-ui.js';
+import { t, words } from './i18n.js';
+import { relay, storyGate, latch, clock, routeLab, instructionLab } from './story-labs.js';
+
+function power(root) {
+  let closed = false;
+  let connected = true;
+  const ui = panel(root, action('switch', t('Close switch'), true) + action('battery', t('Disconnect battery')));
+  function update() {
+    ui.stage.innerHTML = circuitDrawing(closed, connected);
+    ui.label('switch', t(closed ? 'Open switch' : 'Close switch'));
+    ui.label('battery', t(connected ? 'Disconnect battery' : 'Connect battery'));
+    ui.status(t(closed && connected ? 'The loop is complete. The bulb is lit!'
+      : connected ? 'Switch open. The bulb is dark.' : 'Battery disconnected. The bulb is dark.'));
+  }
+  bind(root, id => {
+    if (id === 'switch') closed = !closed;
+    if (id === 'battery') connected = !connected;
+    update();
+  });
+  update();
+}
+
+function binary(root, codebook = false) {
+  const bits = [0, 0, 0];
+  const weights = [4, 2, 1];
+  const messages = {
+    '000': 'Wait at the station',
+    '011': 'Bring a lantern',
+    '101': 'Meet at the dock',
+    '111': 'Dock is clear'
+  };
+  let asMessage = false;
+  const ui = panel(root, weights.map((weight, index) => action(index, t('{weight} light', { weight }))).join('') +
+    (codebook ? action('number', t('Number')) + action('message', t('Station message')) : ''));
+  function update() {
+    const number = bits.reduce((total, bit, index) => total + bit * weights[index], 0);
+    const pattern = bits.join('');
+    const message = t(messages[pattern] ?? 'No message in this codebook');
+    const label = codebook ? 'One pattern, two ways to read it' : 'Number from the lit places';
+    const result = asMessage ? t('Signal {bits}: {message}.', { bits: pattern, message }) :
+      t('{bits} in binary = {number} in decimal', { bits: pattern, number });
+    ui.stage.innerHTML = section(t(label), tiles(bits.map((bit, index) =>
+      tile(t('{weight}s place', { weight: weights[index] }), bit ? '● 1' : '○ 0', Boolean(bit))).join('')) +
+      `<p class="bit-table bit-result">${result}</p>`);
+    bits.forEach((bit, index) => ui.toggle(index, bit));
+    if (codebook) {
+      ui.toggle('number', !asMessage);
+      ui.toggle('message', asMessage);
+    }
+    ui.status(asMessage ? result : t('Pattern {bits}. The lit places add up to {number}.', { bits: pattern, number }));
+  }
+  bind(root, id => {
+    if (id === 'number' || id === 'message') asMessage = id === 'message';
+    else bits[id] = 1 - bits[id];
+    update();
+  });
+  update();
+}
+
+function adder(root) {
+  let a = 0;
+  let b = 0;
+  const ui = panel(root, action('a', '') + action('b', ''),
+    `<div class="stage-stack">
+      <div class="parcels"></div>
+      <details class="peek"><summary>${t('Peek at the adder')}</summary><div class="diagram-stack"></div></details>
+    </div>`);
+  function update() {
+    const sum = a ^ b;
+    const carry = a & b;
+    ui.stage.querySelector('.parcels').innerHTML = tiles(
+      tile(t('Crates of two'), (carry ? '▣ ' : '') + carry, carry) +
+      tile(t('Loose parcels'), (sum ? '▪ ' : '') + sum, sum)
+    ) + `<p class="bit-table">${a} + ${b} → <strong>${carry}${sum}</strong></p>`;
+    ui.stage.querySelector('.diagram-stack').innerHTML = adderDrawing(a, b);
+    ui.label('a', t('Lumi: {count} parcel', { count: a }));
+    ui.label('b', t('Tico: {count} parcel', { count: b }));
+    ui.toggle('a', a);
+    ui.toggle('b', b);
+    ui.status(t('Carry is {carry}. Sum is {sum}. Read together: {bits}.', { carry, sum, bits: '' + carry + sum }));
+  }
+  bind(root, id => {
+    if (id === 'a') a = 1 - a;
+    if (id === 'b') b = 1 - b;
+    update();
+  });
+  update();
+}
+
+function memory(root) {
+  const ram = [0, 0, 0, 0];
+  let address = 0;
+  let input = 0;
+  const ui = panel(root, ram.map((_, index) => action('address-' + index, t('Address {address}', { address: index }))).join('') +
+    action('input', t('Input: {bit}', { bit: 0 })) + action('write', t('Write bit'), true),
+  '<div class="lockers"></div>');
+  function update(message) {
+    ui.stage.querySelector('.lockers').innerHTML = section(t('RAM cells'), tiles(ram.map((bit, index) =>
+      tile(t('Address {address}', { address: index }), bit, address === index)).join('')));
+    ui.label('input', t('Input: {bit}', { bit: input }));
+    ram.forEach((_, index) => ui.toggle('address-' + index, address === index));
+    ui.status(message || t('Reading address {address}. Stored bit: {bit}.', { address, bit: ram[address] }));
+  }
+  bind(root, id => {
+    let message;
+    if (id === 'input') {
+      input = 1 - input;
+      message = t('Input changed to {input}. Address {address} still stores {bit}.', { input, address, bit: ram[address] });
+    } else if (id === 'write') {
+      ram[address] = input;
+      message = t('Wrote {bit} to address {address}.', { bit: input, address });
+    } else {
+      address = Number(id.slice('address-'.length));
+    }
+    update(message);
+  });
+  update();
+}
+
+function persistence(root) {
+  const drawings = ['●', '▲', '✦', '◆'];
+  let powered = true;
+  let working = null;
+  let saved = null;
+  let nextDrawing = 0;
+  const ui = panel(root, action('edit', t('Edit drawing'), true) + action('save', t('Save copy')) +
+    action('load', t('Load saved copy')) + action('power', t('Switch off')));
+  function update(message) {
+    ui.stage.innerHTML = section(t(powered ? 'Power is on' : 'Power is off'), tiles(
+      tile(t('Working RAM'), powered ? working ?? t('Empty') : '—', powered && working !== null) +
+      tile(t('Startup ROM'), powered ? t('START') : '—', powered) +
+      tile(t('Saved flash'), powered ? saved ?? t('Empty') : '—', powered && saved !== null)
+    ));
+    ui.label('power', powered ? t('Switch off') : t('Switch on'));
+    ui.get('edit').disabled = !powered;
+    ui.get('save').disabled = !powered || working === null;
+    ui.get('load').disabled = !powered || saved === null;
+    ui.status(message);
+  }
+  bind(root, id => {
+    if (id === 'edit') {
+      working = drawings[nextDrawing++ % drawings.length];
+      update(t('You drew {drawing} in working RAM.', { drawing: working }));
+    } else if (id === 'save') {
+      saved = working;
+      update(t('Saved {drawing} to flash.', { drawing: saved }));
+    } else if (id === 'load') {
+      working = saved;
+      update(t('Loaded {drawing} from flash into working RAM.', { drawing: working }));
+    } else {
+      powered = !powered;
+      if (!powered) working = null;
+      update(t(powered ? 'The machine read START from ROM. Working RAM is empty.'
+        : 'Power is off. The working drawing is gone.'));
+    }
+  });
+  update(t('Edit a drawing, then decide whether to save it.'));
+}
+
+const bitString = (value, width) => value.toString(2).padStart(width, '0');
+
+function pixelStrip(value) {
+  return section(t('8 output pixels'), `<div class="pixel-strip" role="img" aria-label="${t('Output bit pattern {bits}', { bits: bitString(value, 8) })}">` +
+    [...bitString(value, 8)].map(bit => `<span class="${bit === '1' ? 'on' : ''}" aria-hidden="true">${bit}</span>`).join('') + '</div>');
+}
+
+function listing(machine) {
+  const active = machine.current ? machine.pc - 1 : machine.pc;
+  const last = machine.last ? machine.program.indexOf(machine.last) : -1;
+  const start = Math.max(0, Math.min(active - 2, machine.program.length - 5));
+  return `<ol class="listing" aria-label="${t('Program memory')}" start="${start + 1}">${machine.program.slice(start, start + 6).map((item, index) => {
+    const address = start + index;
+    const next = !machine.halted && address === active;
+    return `<li class="${next ? 'next-instruction' : ''} ${address === last ? 'last-instruction' : ''}"${next ? ' aria-current="step"' : ''}>
+      <span class="address">${address}</span><code>${formatInstruction(item)}</code></li>`;
+  }).join('')}</ol>`;
+}
+
+function readouts(machine, turtle = false) {
+  const state = tile(t('Next address'), machine.halted ? '—' : machine.pc) +
+    tile(t('Accumulator'), machine.acc, true) +
+    (turtle ? tile('RAM[0] · X', machine.ram[0]) + tile('RAM[1] · Y', machine.ram[1]) + tile(t('RAM[2] · Heading'), machine.ram[2])
+      : tile('RAM[0]', machine.ram[0]) + tile(t('Output'), machine.out));
+  return section(t('Inside the CPU'), tiles(state)) +
+    `<p class="bit-table">${t('Accumulator bits: {bits}', { bits: bitString(machine.acc, 8) })}</p>`;
+}
+
+function arithmeticLab(root, mode) {
+  const pixels = mode === 'pixels';
+  const countdown = mode === 'branch';
+  let second = 3;
+  const program = () => countdown ? countdownProgram(second) : arithmeticProgram(2, second, !pixels);
+  let machine = new Machine(program());
+  const ui = panel(root, action('step', t('Step instruction'), true) + action('phase', t('Step phase')) +
+    action('reset', t('Reset')) + (pixels || countdown ? action('operand', '') : ''));
+  function update() {
+    ui.stage.innerHTML = `<div class="stage-stack cpu-panel">${section(t('Program memory'), listing(machine))}
+      ${readouts(machine)}${pixels ? pixelStrip(machine.out) : ''}
+      <div class="diagram-stack">${processorDrawing(machine, false)}</div>
+      <p class="figure-note">${t('Next phase: {phase}', { phase: t(machine.halted ? 'Stopped' : machine.phase) })}</p></div>`;
+    ui.get('step').disabled = machine.halted;
+    ui.get('phase').disabled = machine.halted;
+    if (pixels) ui.label('operand', t(second === 3 ? 'Use 2 + 4' : 'Use 2 + 3'));
+    if (countdown) ui.label('operand', t('Starting count: {value}', { value: second }));
+    ui.status(machine.message);
+  }
+  bind(root, id => {
+    if (id === 'step') machine.stepInstruction();
+    if (id === 'phase') machine.stepPhase();
+    if (id === 'operand') second = countdown ? (second + 1) % 5 : second === 3 ? 4 : 3;
+    if (id === 'reset' || id === 'operand') machine = new Machine(program());
+    update();
+  });
+  update();
+}
+
+function turtle(root, mode, draft) {
+  const inspect = mode === 'capstone';
+  const { forward, right, repeat } = words();
+  const starter = mode === 'repeat'
+    ? repeat + ' 4 [\n  ' + forward + ' 4\n  ' + right + ' 90\n]'
+    : forward + (inspect ? ' 1' : ' 2') + '\n' + right + ' 90\n' + forward + (inspect ? ' 2' : ' 1');
+  let loadedSource = starter;
+  let machine = new Machine(compileTurtle(loadedSource), true);
+  let timer = null;
+  const ui = panel(root, action('command', t('Step command'), true) +
+    (inspect ? action('step', t('Step instruction')) : '') + action('run', t('Run')) + action('reset', t('Reset')) +
+    (inspect ? action('phase', t('Step phase')) : ''),
+  `<div class="stage-stack">
+    <div class="console">
+      <div><label for="program" class="caption turtle-help">${t('Your program')}</label>
+        <textarea id="program" aria-describedby="code-help" spellcheck="false" autocomplete="off" autocapitalize="characters" maxlength="4000"></textarea>
+        <button class="button" type="button" data-action="load">${t('Load program')}</button>
+        <p id="code-help" class="turtle-help">${t(mode === 'turtle' ? 'FORWARD 1–30 · RIGHT or LEFT 90' : 'FORWARD 1–30 · RIGHT or LEFT 90 · REPEAT 4 [ … ]')}</p>
+        <ol class="source-view" aria-label="${t('Loaded source')}"></ol>
+      </div>
+      <div class="turtle-screen"></div>
+    </div>
+    ${inspect ? '<div class="cpu-panel"></div>' : '<div class="position"></div>'}
+  </div>`);
+  const editor = ui.stage.querySelector('textarea');
+  const sourceView = ui.stage.querySelector('.source-view');
+  const screen = ui.stage.querySelector('.turtle-screen');
+  editor.value = draft ?? loadedSource;
+  if (draft !== undefined) {
+    editor.dataset.edited = '';
+    try {
+      machine = new Machine(compileTurtle(draft), true);
+      loadedSource = draft;
+    } catch {
+      editor.setAttribute('aria-invalid', 'true');
+    }
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+  }
+  function update(message) {
+    const source = (machine.current || machine.last)?.source;
+    const lines = loadedSource.split('\n');
+    const start = Math.max(0, Math.min((source ?? 1) - 2, lines.length - 4));
+    sourceView.innerHTML = lines.slice(start, start + 5).map((line, index) => {
+      const number = start + index + 1;
+      const active = number === source;
+      return `<li${active ? ' class="active-source" aria-current="step"' : ''}>${number} · ${escapeHTML(line)}</li>`;
+    }).join('');
+    screen.innerHTML = turtleDrawing(machine);
+    if (inspect) {
+      ui.stage.querySelector('.cpu-panel').innerHTML = section(t('Program memory'), listing(machine)) +
+        readouts(machine, true) + `<div class="diagram-stack">${processorDrawing(machine, true)}</div>
+        <p class="figure-note">${t('Next phase: {phase}', { phase: t(machine.halted ? 'Stopped' : machine.phase) })}</p>`;
+    } else {
+      ui.stage.querySelector('.position').innerHTML = tiles(
+        tile(t('Column'), machine.ram[0]) + tile(t('Row'), machine.ram[1]) +
+        tile(t('Facing'), t(['East', 'South', 'West', 'North'][machine.ram[2]]))
+      );
+    }
+    for (const id of ['command', 'step', 'phase']) {
+      if (ui.get(id)) ui.get(id).disabled = machine.halted || timer !== null;
+    }
+    ui.get('run').disabled = machine.halted;
+    ui.label('run', t(timer !== null ? 'Pause' : 'Run'));
+    ui.status(message || machine.message);
+  }
+  editor.addEventListener('input', () => {
+    editor.dataset.edited = '';
+    if (timer !== null) stop();
+    update(t('Program edited. Press Load program to use your changes.'));
+  });
+  bind(root, id => {
+    if (id === 'load') {
+      stop();
+      try {
+        const compiled = compileTurtle(editor.value);
+        loadedSource = editor.value;
+        machine = new Machine(compiled, true);
+        editor.removeAttribute('aria-invalid');
+        update(t('Program loaded. Choose Step command or Run.'));
+      } catch (error) {
+        editor.setAttribute('aria-invalid', 'true');
+        update(error.message + ' ' + t('The previous program is still loaded.'));
+        editor.focus();
+      }
+      return;
+    }
+    if (id === 'reset') {
+      stop();
+      machine = new Machine(compileTurtle(loadedSource), true);
+    }
+    if (id === 'command') machine.stepCommand();
+    if (id === 'step') machine.stepInstruction();
+    if (id === 'phase') machine.stepPhase();
+    if (id === 'run' && timer !== null) {
+      stop();
+      update(t('Paused.'));
+      return;
+    }
+    if (id === 'run') {
+      timer = setInterval(() => {
+        machine.stepCommand();
+        if (machine.halted) stop();
+        update();
+      }, 260);
+    }
+    update();
+  });
+  update();
+  return stop;
+}
+
+const lab = (title, mount, controlsFirst = false) => ({ title, mount, controlsFirst });
+
+export const labs = {
+  power: lab('Circuit playground', power),
+  relay: lab('Relay bell', relay),
+  gates: lab('Dock gate', root => storyGate(root, 'both'), true),
+  either: lab('Dock bell', root => storyGate(root, 'either'), true),
+  invert: lab('Night light', root => storyGate(root, 'invert'), true),
+  rules: lab('Path light', root => storyGate(root, 'rules'), true),
+  bits: lab('Binary light board', root => binary(root)),
+  codes: lab('Signal codebook', root => binary(root, true)),
+  adder: lab('Parcel counter', adder, true),
+  latch: lab('Flag controller', latch, true),
+  memory: lab('Memory lockers', memory),
+  storage: lab('Power-cycle test bench', persistence),
+  clock: lab('Counter clock', clock),
+  route: lab('Delivery route', routeLab, true),
+  instructions: lab('Instruction decoder', instructionLab, true),
+  cpu: lab('Single-step computer', root => arithmeticLab(root, 'cpu'), true),
+  branch: lab('Countdown loop', root => arithmeticLab(root, 'branch'), true),
+  pixels: lab('Pixel output machine', root => arithmeticLab(root, 'pixels'), true),
+  turtle: lab('Text programming desk', (root, draft) => turtle(root, 'turtle', draft), true),
+  repeat: lab('Text programming desk', (root, draft) => turtle(root, 'repeat', draft), true),
+  capstone: lab('Turtle and CPU inspector', (root, draft) => turtle(root, 'capstone', draft), true)
+};

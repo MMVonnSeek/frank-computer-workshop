@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf7ef">
+  <meta name="description" content="Help Lumi and Tico learn how a computer works, from the first switch to a program.">
+  <title>Computer Workshop</title>
+  <link rel="icon" href="./assets/chip.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#lesson" data-text>Skip to lesson</a>
+  <header class="top">
+    <div class="frame top-inner">
+      <a class="brand" href="#power"><img src="./assets/chip.svg" width="38" height="38" alt=""><span data-text>Computer Workshop</span></a>
+      <div class="top-actions">
+        <div class="languages" role="group" data-label="Language" aria-label="Language">
+          <button type="button" data-language="en" lang="en" aria-label="English">EN</button>
+          <button type="button" data-language="pt-BR" lang="pt-BR" aria-label="Português do Brasil">PT-BR</button>
+        </div>
+        <button id="open-guide" class="guide-button" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 6c-3-3-7-3-9-2v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2Zm0 0v14"/></svg>
+          <span data-text>Grown-up guide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="spark" aria-hidden="true">✦</span><span data-text>The signal station</span></p>
+        <h1 id="hero-title" data-text>Bring the station back to life.</h1>
+        <p data-text>Help Lumi, Tico, and Nori fix a dark station. Start with a battery and finish with a program that draws the way home.</p>
+        <a class="button button-primary" href="#power" id="start"><span data-text>Start experimenting</span><span aria-hidden="true">→</span></a>
+      </div>
+      <div class="hero-illustration">
+        <img class="hero-art" src="./assets/workbench.svg" width="620" height="338" alt="">
+        <svg class="hero-lumi" viewBox="0 0 80 80" aria-hidden="true"><use href="./assets/crew.svg#lumi"/></svg>
+        <svg class="hero-nori" viewBox="0 0 80 80" aria-hidden="true"><use href="./assets/crew.svg#nori"/></svg>
+        <svg class="hero-tico" viewBox="0 0 80 80" aria-hidden="true"><use href="./assets/crew.svg#tico"/></svg>
+      </div>
+    </section>
+    <div class="workshop">
+      <nav id="trail" class="trail" data-label="Course lessons" aria-label="Course lessons"></nav>
+      <article id="lesson" class="lesson" tabindex="-1" aria-labelledby="lesson-title"></article>
+      <aside id="challenge" class="challenge" data-label="Lesson challenge" aria-label="Lesson challenge"></aside>
+    </div>
+    <noscript><p class="noscript">Turn on JavaScript to run the interactive labs. / Ative o JavaScript para usar os laboratórios interativos.</p></noscript>
+  </main>
+  <footer class="frame footer"><span data-text>Computer Workshop</span><button class="text-button" id="footer-guide" type="button" data-text>Grown-up guide</button></footer>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="guide-head">
+      <div><p class="eyebrow" data-text>Teacher &amp; parent notes</p><h2 id="guide-title" data-text>Grown-up guide</h2></div>
+      <form method="dialog"><button type="submit" data-label="Close guide" aria-label="Close guide" autofocus>×</button></form>
+    </div>
+    <div id="guide-content"></div>
+  </dialog>
+</body>
+</html>
