@@ -93,15 +93,22 @@ export function latchDrawing(bit) {
   `);
 }
 
-export function turtleDrawing(machine, marker = null) {
+export function turtleDrawing(machine, marker = null, starlight = false) {
   const { ram, pixels } = machine;
   const size = 16;
   const inset = 8;
   const extent = GRID * size + 2 * inset;
   const center = coordinate => inset + coordinate * size + size / 2;
-  const lit = [...pixels].flatMap((value, index) => value ? [
-    `<rect x="${inset + (index % GRID) * size + 1}" y="${inset + Math.floor(index / GRID) * size + 1}" width="14" height="14" rx="3" fill="#a5ebcd"/>`
-  ] : []).join('');
+  const lit = [...pixels].flatMap((value, index) => {
+    if (!value) return [];
+    const x = index % GRID;
+    const y = Math.floor(index / GRID);
+    if (starlight) {
+      return [`<path d="M0-6 1.8-1.8 6 0 1.8 1.8 0 6-1.8 1.8-6 0-1.8-1.8Z"
+        transform="translate(${center(x)} ${center(y)})" fill="#ffe3a2"/>`];
+    }
+    return [`<rect x="${inset + x * size + 1}" y="${inset + y * size + 1}" width="14" height="14" rx="3" fill="#a5ebcd"/>`];
+  }).join('');
   const grid = Array.from({ length: GRID + 1 }, (_, i) => {
     const point = inset + i * size;
     return `<path d="M${inset} ${point}H${extent - inset} M${point} ${inset}V${extent - inset}"/>`;

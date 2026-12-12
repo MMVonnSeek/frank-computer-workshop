@@ -4,6 +4,8 @@ export const GRID = 13;
 export const X = 0;
 export const Y = 1;
 export const HEADING = 2;
+export const SIGNAL = 3;
+const REMAINING = 4;
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const modulo = (number, modulus) => ((number % modulus) + modulus) % modulus;
@@ -13,7 +15,7 @@ export const instruction = (op, value, source = null, group = null) => ({ op, va
 export class Machine {
   constructor(program, turtle = false) {
     this.program = program;
-    this.ram = new Uint8Array(4);
+    this.ram = new Uint8Array(5);
     this.pixels = new Uint8Array(GRID * GRID);
     this.acc = 0;
     this.out = 0;
@@ -177,7 +179,10 @@ export function compileTurtle(source) {
       const command = tokens[cursor++];
       if (command.value === ']' && depth > 0) return commands;
       if (['FORWARD', 'FD', 'AVANCE'].includes(command.value)) {
-        commands.push({ ...command, kind: 'move', count: readNumber(command, 30) });
+        const fromSignal = ['SIGNAL', 'SINAL'].includes(tokens[cursor]?.value);
+        if (fromSignal) cursor++;
+        const count = fromSignal ? null : readNumber(command, 30);
+        commands.push({ ...command, kind: 'move', count });
       } else if (['RIGHT', 'RT', 'LEFT', 'LT', 'DIREITA', 'ESQUERDA'].includes(command.value)) {
         const angle = readNumber(command, 360);
         if (angle % 90) throw new Error(t('Line {line} needs a turn in multiples of 90 degrees.', { line: command.line }));
@@ -216,7 +221,7 @@ export function compileTurtle(source) {
         add('MOD', 4);
         add('STORE', HEADING);
       } else {
-        for (let i = 0; i < command.count; i++) {
+        const moveOneCell = () => {
           add('LOAD', X);
           add('DX');
           add('STORE', X);
@@ -224,6 +229,20 @@ export function compileTurtle(source) {
           add('DY');
           add('STORE', Y);
           add('PLOT');
+        };
+        if (command.count === null) {
+          add('LOAD', SIGNAL);
+          add('STORE', REMAINING);
+          const check = program.length;
+          add('JZ', 0);
+          moveOneCell();
+          add('LOAD', REMAINING);
+          add('ADD', -1);
+          add('STORE', REMAINING);
+          add('JMP', check);
+          program[check].value = program.length;
+        } else {
+          for (let i = 0; i < command.count; i++) moveOneCell();
         }
       }
     }

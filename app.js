@@ -1,13 +1,19 @@
 import { lessons } from './lessons.js';
 import { labs } from './labs.js';
 import { getLanguage, setLanguage, t } from './i18n.js';
+import { Board } from './board.js';
+import { mountWorkbench, parts } from './workbench.js';
 
 const trail = document.querySelector('#trail');
 const lesson = document.querySelector('#lesson');
 const challenge = document.querySelector('#challenge');
 const guide = document.querySelector('#guide');
 const guideContent = document.querySelector('#guide-content');
-const start = document.querySelector('#start');
+const build = document.querySelector('#build');
+const workshop = document.querySelector('.workshop');
+let browserStorage;
+try { browserStorage = window.localStorage; } catch { /* Use a temporary board. */ }
+let board;
 const storageKey = 'computer-workshop:completed';
 const languageKey = 'computer-workshop:language';
 const done = readProgress();
@@ -43,7 +49,7 @@ function applyLanguage(value, updateURL = false) {
   document.documentElement.lang = language;
   document.title = t('Computer Workshop');
   document.querySelector('meta[name="description"]').content =
-    t('Help Lumi, Tico, and Nori fix a dark station. Start with a battery and finish with a program that draws the way home.');
+    t('Lumi, Tico, and Nori have an empty workbench. Fit a lamp, add switches and memory, then program the machine you built.');
   for (const [node, key] of staticText) node.textContent = t(key);
   for (const node of document.querySelectorAll('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label));
   for (const button of document.querySelectorAll('[data-language]')) {
@@ -77,6 +83,15 @@ function renderTrail() {
 }
 
 function renderGuide() {
+  if (!active) {
+    guideContent.innerHTML = `
+      <h3>${t('Your Glowbox')}</h3>
+      <p>${t('The workbench keeps the same machine as the learner adds each part. The practice labs give close-up views of individual ideas.')}</p>
+      <p>${t('Let the learner predict what changes after a part is fitted. Use the unplug control to compare with the previous version. The lamp, bits, memory, and CPU output are linked on the board.')}</p>
+      <p>${t('In this teaching model, the drawing screen receives the arithmetic result in its signal cell when you load a program. The clock button advances one CPU instruction at a time.')}</p>
+      <p>${t('Machine state is saved on this browser. Switching off the simulated power clears RAM, the CPU output, and the screen. Parts, saved flash, and the typed program stay.')}</p>`;
+    return;
+  }
   const item = active.localize(getLanguage());
   guideContent.innerHTML = `
     <h3>${item.title}</h3>
@@ -93,11 +108,33 @@ function renderGuide() {
     </details>`;
 }
 
-function renderLesson(entry) {
+function leaveActivity() {
   const editor = lesson.querySelector('#program[data-edited]');
   if (active && editor) drafts.set(active.id, editor.value);
   if (cleanup) cleanup();
+}
+
+function lessonLinks(ids) {
+  return `<ul>${ids.map(id => {
+    const entry = lessons.find(item => item.id === id);
+    return `<li><a href="#${id}">${entry.localize(getLanguage()).name}</a></li>`;
+  }).join('')}</ul>`;
+}
+
+function renderBuild() {
+  leaveActivity();
+  active = null;
+  workshop.hidden = true;
+  build.hidden = false;
+  cleanup = mountWorkbench(build, board, lessonLinks);
+  if (guide.open) renderGuide();
+}
+
+function renderLesson(entry) {
+  leaveActivity();
   active = entry;
+  build.hidden = true;
+  workshop.hidden = false;
   const item = entry.localize(getLanguage());
   const index = lessons.indexOf(entry);
   const previous = lessons[index - 1];
@@ -105,7 +142,9 @@ function renderLesson(entry) {
   renderTrail();
   const controls = '<div class="lab-footer"><div class="controls"></div><p class="live" role="status" aria-atomic="true"></p></div>';
   const lab = labs[item.id];
+  const part = parts.find(entryPart => entryPart.labs.includes(item.id));
   lesson.innerHTML = `
+    <a class="back-to-build" href="#build">← ${t('Back to your machine')}</a>
     <p class="eyebrow">${t('Lesson {now} / {total}', { now: String(index + 1).padStart(2, '0'), total: lessons.length })}</p>
     <h2 id="lesson-title">${item.title}</h2>
     <div class="mission">
@@ -127,9 +166,11 @@ function renderLesson(entry) {
     </nav>`;
   challenge.innerHTML = `
     <div class="challenge-icon" aria-hidden="true">✦</div>
+    <p class="eyebrow">${t('A lab to help with your build')}</p>
     <h2>${t('Try this')}</h2>
     <p>${item.challenge}</p>
-    <details><summary>${t('Show a hint')}</summary><p>${item.hint}</p></details>`;
+    <details><summary>${t('Show a hint')}</summary><p>${item.hint}</p></details>
+    <a class="bench-lab-return" href="#build">${t(part.name)} →</a>`;
   cleanup = lab.mount(lesson.querySelector('.lab'), drafts.get(item.id));
   const mark = lesson.querySelector('#mark-complete');
   const updateMark = () => {
@@ -147,16 +188,18 @@ function renderLesson(entry) {
   if (guide.open) renderGuide();
 }
 
-function scrollToLesson(behavior = 'auto') {
-  lesson.focus({ preventScroll: true });
-  lesson.scrollIntoView({ block: 'start', behavior });
+function scrollToActivity(behavior = 'auto') {
+  const target = active ? lesson : build;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start', behavior });
 }
 
-function route(scroll, behavior = 'auto') {
+function route(scroll, behavior = 'auto', rerender = false) {
   const id = location.hash.slice(1);
   const item = lessons.find(entry => entry.id === id);
-  if ((item && item !== active) || !active) renderLesson(item ?? lessons[0]);
-  if (scroll && (item || id === 'lesson')) scrollToLesson(behavior);
+  if (item && (item !== active || rerender)) renderLesson(item);
+  else if (!item && (active || build.hidden || rerender)) renderBuild();
+  if (scroll) scrollToActivity(behavior);
 }
 
 for (const id of ['#open-guide', '#footer-guide']) {
@@ -170,21 +213,14 @@ document.querySelector('.languages').addEventListener('click', event => {
   const language = event.target.closest('button[data-language]')?.dataset.language;
   if (language && language !== getLanguage()) {
     applyLanguage(language, true);
-    renderLesson(active);
+    route(false, 'auto', true);
   }
 });
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href^="#"]');
-  if (link && link.hash === location.hash) {
+  if (link && (link.hash === location.hash || link.hash === '#activity')) {
     event.preventDefault();
-    scrollToLesson();
-  }
-});
-start.addEventListener('click', event => {
-  if (!location.hash && active.id === 'power') {
-    event.preventDefault();
-    history.replaceState(null, '', '#power');
-    scrollToLesson();
+    scrollToActivity();
   }
 });
 window.addEventListener('hashchange', () => route(true));
@@ -192,4 +228,5 @@ window.addEventListener('hashchange', () => route(true));
 let preference;
 try { preference = localStorage.getItem(languageKey); } catch { /* Use English if no preference is available. */ }
 applyLanguage(new URLSearchParams(location.search).get('lang') || preference);
+board = new Board(browserStorage);
 route(Boolean(location.hash), 'instant');

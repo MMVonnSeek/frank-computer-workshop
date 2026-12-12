@@ -295,11 +295,102 @@ Dock bell test: {state}.|Teste da campainha do cais: {state}.
 Lamp test: {state}.|Teste da lâmpada: {state}.
 Two switches in one path.|Dois interruptores no mesmo caminho.
 Two paths, one switch on each path.|Dois caminhos, com um interruptor em cada.
+Workbench|Bancada
+Build your signal machine.|Monte sua máquina de sinais.
+Lumi, Tico, and Nori have an empty workbench. Fit a lamp, add switches and memory, then program the machine you built.|Lumi, Tico e Nori têm uma bancada vazia. Encaixe uma lâmpada, acrescente interruptores e memória e programe a máquina que você montou.
+Open your workbench|Abrir sua bancada
+Skip to activity|Pular para a atividade
+Part {part} of {total}|Peça {part} de {total}
+{built} of {total} parts fitted|{built} de {total} peças encaixadas
+Battery & lamp|Bateria e lâmpada
+Switch board|Painel de interruptores
+Memory drawer|Gaveta de memória
+Clock & CPU|Relógio e CPU
+Drawing screen|Tela de desenho
+Fit the battery and lamp. Turn on the power, then close the lamp switch to see the loop working.|Encaixe a bateria e a lâmpada. Ligue a energia e feche o interruptor para ver o circuito funcionar.
+Fit the switch board where the lamp switch used to decide. Try a rule and find one input that turns the lamp on and one that keeps it off.|Encaixe o painel no controle da lâmpada. Experimente uma regra e encontre uma combinação que acenda a lâmpada e outra que a deixe apagada.
+Fit the memory drawer. Capture the current signal, then change the switches. Watch the number in RAM stay put.|Encaixe a gaveta de memória. Capture o sinal atual e mude os interruptores. Veja o número na RAM ficar no lugar.
+Fit the CPU. Load the number from RAM and tap the clock until the CPU reads it, adds one, and sends it to the display.|Encaixe a CPU. Pegue o número da RAM e dê pulsos no relógio até a CPU ler o número, somar um e mandar o resultado à tela.
+Fit the drawing screen. Load the program and step the first command. The number your CPU sent tells Tico how far to go.|Encaixe a tela de desenho. Carregue o programa e execute o primeiro comando. O número que a CPU enviou diz até onde Tico avança.
+Our lamp can shine! What else could decide when to light it?|Nossa lâmpada acendeu! O que mais poderia decidir quando acendê-la?
+I can make the lamp obey a rule. Can we keep a copy of the signal before I touch another switch?|Posso fazer a lâmpada seguir uma regra. Dá para guardar uma cópia do sinal antes que eu mexa em outro interruptor?
+The number stayed put when the switches moved. Now we can give that number to the CPU.|O número ficou no lugar quando os interruptores mudaram. Agora podemos entregar esse número à CPU.
+The CPU changed the number. I want to use the result to tell Tico how far to walk.|A CPU mudou o número. Quero usar o resultado para dizer ao Tico até onde ele deve andar.
+This is the machine we built! What changes in the drawing if you start with a different signal?|É a máquina que a gente montou! O que muda no desenho se você começar com outro sinal?
+Fit {part}|Encaixar peça: {part}
+Move the part onto its socket, or tap to fit.|Arraste a peça até o encaixe ou toque para encaixar.
+Try it on the board|Teste na placa
+Part fitted|Peça encaixada
+Part tested|Peça testada
+Unplug latest part|Desconectar última peça
+Reconnect part|Reconectar a peça
+Latest part unplugged for comparison.|Última peça desconectada para comparar.
+Next part|Próxima peça
+Machine built!|Máquina montada!
+Before this part|Antes desta peça
+You could turn the lamp on by closing one switch.|Você podia acender a lâmpada fechando um interruptor.
+You could choose a signal with switches and make the lamp follow a rule.|Você podia escolher um sinal nos interruptores e fazer a lâmpada seguir uma regra.
+You could keep a number even after the switches changed.|Você podia guardar um número mesmo depois que os interruptores mudassem.
+You could put a number on the display by stepping the CPU.|Você podia colocar um número na tela executando a CPU passo a passo.
+What you can do now|O que você pode fazer agora
+Light a lamp with a powered loop.|Acender uma lâmpada fechando um circuito com energia.
+Make the same lamp obey a rule and send a three-bit signal.|Fazer a mesma lâmpada seguir uma regra e enviar um sinal de três bits.
+Hold a signal in RAM while the switches change. Try saving it to flash before cutting the power.|Guardar um sinal na RAM enquanto os interruptores mudam. Experimente salvá-lo na memória flash antes de desligar.
+Use instructions to change a number held in RAM.|Usar instruções para transformar um número guardado na RAM.
+Use the CPU’s number to draw a trail. Change the switches, capture a new number, run the CPU, and draw again.|Usar o número da CPU para desenhar um caminho. Mude os interruptores, capture outro número, execute a CPU e desenhe de novo.
+Socket empty|Encaixe vazio
+Lamp is lit|Lâmpada acesa
+Lamp is dark|Lâmpada apagada
+Lamp switch|Interruptor da lâmpada
+Turn power on|Ligar a energia
+Turn power off|Desligar a energia
+Close lamp switch|Fechar interruptor da lâmpada
+Open lamp switch|Abrir interruptor da lâmpada
+Live signal|Sinal atual
+Switch worth {weight}|Interruptor que vale {weight}
+Lamp rule|Regra da lâmpada
+Both A and B|A e B juntos
+A or B, or both|A ou B, ou ambos
+When A is off|Quando A está desligado
+A and B control the lamp. All three switches make the signal.|A e B controlam a lâmpada. Os três interruptores formam o sinal.
+Capture signal in RAM|Capturar sinal na RAM
+Save RAM to flash|Salvar RAM na memória flash
+Restore flash into RAM|Restaurar da flash para a RAM
+Previous saved signal|Sinal salvo
+RAM keeps this number when the switches move.|A RAM mantém esse número quando os interruptores mudam.
+Load number from RAM|Pegar número da RAM
+Tap clock once|Dar um pulso no relógio
+CPU input|Entrada da CPU
+CPU output|Saída da CPU
+Next instruction|Próxima instrução
+The CPU adds one to the captured number and sends the result.|A CPU soma um ao número capturado e envia o resultado.
+Load from CPU output|Carregar com a saída da CPU
+Step a drawing command|Executar um comando de desenho
+Step a drawing instruction|Executar uma instrução de desenho
+Signal in drawing RAM|Sinal na RAM do desenho
+Waiting for a CPU output|À espera de um resultado da CPU
+A command can use the signal as its distance.|Um comando pode usar o sinal como distância.
+Draft saved. Load it to try it with the current CPU output.|Rascunho salvo. Carregue-o para testar com a saída atual da CPU.
+Practice this part|Explore esta peça
+Explore the other practice labs|Explore os outros laboratórios
+Back to your machine|De volta à sua máquina
+A lab to help with your build|Um laboratório para ajudar na montagem
+The workbench keeps the same machine as the learner adds each part. The practice labs give close-up views of individual ideas.|A bancada mantém a mesma máquina enquanto a criança acrescenta cada peça. Os laboratórios mostram de perto como cada ideia funciona.
+Let the learner predict what changes after a part is fitted. Use the unplug control to compare with the previous version. The lamp, bits, memory, and CPU output are linked on the board.|Peça à criança que preveja o que muda ao encaixar uma peça. Desconecte a última peça para comparar com a versão anterior. A lâmpada, os bits, a memória e a saída da CPU estão ligados na placa.
+In this teaching model, the drawing screen receives the arithmetic result in its signal cell when you load a program. The clock button advances one CPU instruction at a time.|Neste modelo didático, a tela de desenho recebe o resultado da conta na posição do sinal quando você carrega um programa. O botão do relógio avança uma instrução da CPU por vez.
+Machine state is saved on this browser. Switching off the simulated power clears RAM, the CPU output, and the screen. Parts, saved flash, and the typed program stay.|A máquina fica salva neste navegador. Desligar a energia simulada limpa a RAM, a saída da CPU e a tela. As peças, a cópia em flash e o programa digitado ficam.
+Your Glowbox|Sua Caixa-Luz
+Catch the first spark|Capture a primeira faísca
+Teach the Glowbox a spell|Ensine um feitiço à Caixa-Luz
+Bottle a signal|Guarde um sinal no frasco
+Wake the clockwork|Acorde a engrenagem
+Draw a trail of starlight|Desenhe um rastro de estrelas
+Instruction just run: {instruction}|Instrução executada agora: {instruction}
 `.trim().split('\n').map(line => line.split('|')));
 
 const commands = {
-  en: { forward: 'FORWARD', right: 'RIGHT', left: 'LEFT', repeat: 'REPEAT' },
-  'pt-BR': { forward: 'AVANCE', right: 'DIREITA', left: 'ESQUERDA', repeat: 'REPITA' }
+  en: { forward: 'FORWARD', right: 'RIGHT', left: 'LEFT', repeat: 'REPEAT', signal: 'SIGNAL' },
+  'pt-BR': { forward: 'AVANCE', right: 'DIREITA', left: 'ESQUERDA', repeat: 'REPITA', signal: 'SINAL' }
 };
 
 let currentLanguage = 'en';
