@@ -1,3 +1,4 @@
+import { adventureScene } from './adventure.js';
 import { formatInstruction, SIGNAL, X, Y } from './machine.js';
 import { starterProgram, stageCount } from './board.js';
 import { escapeHTML } from './lab-ui.js';
@@ -9,35 +10,30 @@ export const parts = [
     name: 'Battery & lamp', mission: 'Catch the first spark', character: 'lumi',
     task: 'Fit the battery and lamp. Turn on the power, then close the lamp switch to see the loop working.',
     gain: 'Light a lamp with a powered loop.',
-    quote: 'Our lamp can shine! What else could decide when to light it?',
     labs: ['power']
   },
   {
     name: 'Switch board', mission: 'Teach the Glowbox a spell', character: 'tico',
     task: 'Fit the switch board where the lamp switch used to decide. Try a rule and find one input that turns the lamp on and one that keeps it off.',
     gain: 'Make the same lamp obey a rule and send a three-bit signal.',
-    quote: 'I can make the lamp obey a rule. Can we keep a copy of the signal before I touch another switch?',
     labs: ['relay', 'gates', 'either', 'invert', 'rules', 'bits', 'codes']
   },
   {
     name: 'Memory drawer', mission: 'Bottle a signal', character: 'nori',
     task: 'Fit the memory drawer. Capture the current signal, then change the switches. Watch the number in RAM stay put.',
     gain: 'Hold a signal in RAM while the switches change. Try saving it to flash before cutting the power.',
-    quote: 'The number stayed put when the switches moved. Now we can give that number to the CPU.',
     labs: ['latch', 'memory', 'storage']
   },
   {
     name: 'Clock & CPU', mission: 'Wake the clockwork', character: 'nori',
     task: 'Fit the CPU. Load the number from RAM and tap the clock until the CPU reads it, adds one, and sends it to the display.',
     gain: 'Use instructions to change a number held in RAM.',
-    quote: 'The CPU changed the number. I want to use the result to tell Tico how far to walk.',
     labs: ['adder', 'clock', 'instructions', 'cpu', 'branch', 'pixels']
   },
   {
     name: 'Drawing screen', mission: 'Draw a trail of starlight', character: 'tico',
     task: 'Fit the drawing screen. Load the program and step the first command. The number your CPU sent tells Tico how far to go.',
     gain: 'Use the CPU’s number to draw a trail. Change the switches, capture a new number, run the CPU, and draw again.',
-    quote: 'This is the machine we built! What changes in the drawing if you start with a different signal?',
     labs: ['route', 'turtle', 'repeat', 'capstone']
   }
 ];
@@ -75,6 +71,12 @@ export function mountWorkbench(root, board, lessonLinks) {
   let selected = board.viewStage;
   let notice = '';
   let error = '';
+  let toolbox = false;
+
+  function sceneButton(id, label, icon) {
+    return `<button class="scene-button scene-${id}" type="button" data-board-action="${id}">
+      <span class="scene-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span></button>`;
+  }
 
   function render(focusAction) {
     const state = board.state;
@@ -104,49 +106,38 @@ export function mountWorkbench(root, board, lessonLinks) {
       </li>`;
     }).join('');
     root.innerHTML = `
-      <div class="bench-header">
-        <div><p class="eyebrow">${t('Workbench')}</p><h2 id="bench-title">${t('Your Glowbox')}</h2></div>
-        <span class="bench-progress">${t('{built} of {total} parts fitted', { built: state.installed, total: stageCount })}</span>
-      </div>
-      <ol class="bench-board" data-powered="${state.power && attached > 0}" aria-label="${t('Your Glowbox')}">${sockets}</ol>
-      <div class="bench-layout">
-        <section class="bench-mission" aria-labelledby="part-title">
-          <p class="eyebrow">${t('Part {part} of {total}', { part: selected, total: stageCount })}</p>
-          <h3 id="part-title">${t(part.mission)}</h3>
-          <p>${t(part.task)}</p>
-          <div class="controls">
-            ${!fitted ? control('fit', t('Fit {part}', { part: t(part.name) }), { primary: true, disabled: !placeable }) : ''}
-            ${tested && selected < stageCount ? control('next', t('Next part') + ' →', { primary: true, disabled: board.unplugged }) : ''}
+      ${adventureScene(board, { selected, tested, fitted, part, partArt, buttons: sceneButton, placeable, notice, cue: focusAction || '' })}
+      <div class="adventure-toolrow">
+        <details class="toolbox"${toolbox ? ' open' : ''}>
+          <summary>${t('Open the Glowbox')}</summary>
+          <ol class="bench-board" data-powered="${state.power && attached > 0}" aria-label="${t('Your Glowbox')}">${sockets}</ol>
+          <div class="toolbox-controls">
             ${state.installed ? control('compare', t(board.unplugged ? 'Reconnect part' : 'Unplug latest part'), { pressed: board.unplugged }) : ''}
+            <span class="bench-progress">${t('{built} of {total} parts fitted', { built: state.installed, total: stageCount })}</span>
           </div>
-          <p class="bench-notice" role="status">${t(board.unplugged ? 'Latest part unplugged for comparison.' :
-            notice || (tested ? selected === stageCount ? 'Machine built!' : 'Part tested' : fitted ? 'Try it on the board' : ''))}</p>
-          ${selected > 1 ? `<div class="bench-before"><strong>${t('Before this part')}</strong><p>${t(parts[selected - 2].gain)}</p></div>` : ''}
-          ${tested ? `<div class="bench-gain"><strong>${t('What you can do now')}</strong><p>${t(part.gain)}</p></div>
-            <div class="mission bench-crew">
-              <svg viewBox="0 0 80 80" aria-hidden="true"><use href="./assets/crew.svg#${part.character}"/></svg>
-              <p class="mission-quote">“${t(part.quote)}”</p>
-            </div>` : ''}
-          <details class="bench-links"><summary>${t('Practice this part')}</summary>${lessonLinks(part.labs)}</details>
-          <details class="bench-links"><summary>${t('Explore the other practice labs')}</summary>${lessonLinks(parts.flatMap(entry => entry.labs))}</details>
-        </section>
         <div class="bench-controls">
-          ${!fitted ? `<div class="part-tray">
-            <div class="tray-piece" draggable="${placeable}" aria-hidden="true">${partArt(selected - 1)}</div>
-            <div><strong>${t(part.name)}</strong><p>${t('Move the part onto its socket, or tap to fit.')}</p></div>
-          </div>` : ''}
           ${attached > 0 ? powerPanel(board) : ''}
           ${attached >= 5 ? screenPanel(board, error) : ''}
           ${attached >= 4 ? cpuPanel(board) : ''}
           ${attached >= 3 ? memoryPanel(state) : ''}
           ${attached >= 2 ? switchesPanel(board) : ''}
         </div>
+        </details>
+        <details class="field-guide">
+          <summary>${t('Field guide')}</summary>
+          <div>
+            <p>${t(part.task)}</p>
+            ${selected > 1 ? `<p><strong>${t('Before this part')}</strong> · ${t(parts[selected - 2].gain)}</p>` : ''}
+            <details class="bench-links"><summary>${t('Practice this part')}</summary>${lessonLinks(part.labs)}</details>
+            <details class="bench-links"><summary>${t('Explore the other practice labs')}</summary>${lessonLinks(parts.flatMap(entry => entry.labs))}</details>
+            ${state.installed ? control('restart', t('Start a fresh adventure')) : ''}
+          </div>
+        </details>
       </div>`;
     if (focusAction) {
-      const target = root.querySelector(`.bench-layout [data-board-action="${focusAction}"]`);
-      const fallback = root.querySelector('.bench-mission .button-primary:not(:disabled)') ||
-        root.querySelector('.bench-controls button:not(:disabled)');
-      (target && !target.disabled ? target : fallback)?.focus({ preventScroll: true });
+      const target = [...root.querySelectorAll(`[data-board-action="${focusAction}"]`)].find(button => button.offsetWidth && !button.disabled);
+      const fallback = root.querySelector('.dialogue-controls .scene-button, .machine-face button:not(:disabled)');
+      (target || fallback)?.focus({ preventScroll: true });
     }
   }
 
@@ -154,9 +145,21 @@ export function mountWorkbench(root, board, lessonLinks) {
     const button = event.target.closest('[data-board-action]');
     if (!button || !root.contains(button)) return;
     const id = button.dataset.boardAction;
+    toolbox = root.querySelector('.toolbox').open;
+    if (id === 'edit') {
+      root.querySelector('.toolbox').open = true;
+      root.querySelector('#bench-program').focus();
+      return;
+    }
     error = '';
     notice = '';
     switch (id) {
+      case 'restart':
+        if (!window.confirm(t('Start over? This clears the Glowbox and its program on this device.'))) return;
+        board.restart();
+        selected = board.viewStage;
+        toolbox = false;
+        break;
       case 'fit':
         if (!board.unplugged && board.attach()) notice = 'Part fitted';
         break;
@@ -181,7 +184,7 @@ export function mountWorkbench(root, board, lessonLinks) {
         else if (id.startsWith('rule-')) board.setRule(id.slice(5));
     }
     render(id);
-    if (id === 'next') root.querySelector('#part-title').scrollIntoView({ block: 'nearest' });
+    if (id === 'next') root.querySelector('.adventure-heading').scrollIntoView({ block: 'nearest' });
     if (error) root.querySelector('#bench-program').focus({ preventScroll: true });
   }
 
@@ -215,6 +218,7 @@ export function mountWorkbench(root, board, lessonLinks) {
     event.preventDefault();
     if (event.dataTransfer.getData(partType) === String(selected) && !board.unplugged && board.attach()) {
       notice = 'Part fitted';
+      toolbox = root.querySelector('.toolbox').open;
       render('fit');
     }
   }
