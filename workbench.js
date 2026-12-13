@@ -78,7 +78,8 @@ export function mountWorkbench(root, board, lessonLinks) {
       <span class="scene-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span></button>`;
   }
 
-  function render(focusAction) {
+  function render(focusAction, fromToolbox = false) {
+    const oldScroll = root.querySelector('.toolbox-scroll')?.scrollTop ?? 0;
     const state = board.state;
     const attached = board.connected;
     const fitted = selected <= state.installed;
@@ -97,32 +98,18 @@ export function mountWorkbench(root, board, lessonLinks) {
       const open = number === selected && placeable;
       const fresh = number === selected && notice === 'Part fitted';
       return `<li class="bench-socket${installed ? ' socket-fitted' : ''}${number === selected ? ' socket-selected' : ''}${fresh ? ' socket-pop' : ''}"
-        ${number === selected ? ' aria-current="step"' : ''}${open ? ' data-fit-socket' : ''}>
+        ${number === selected ? ' aria-current="step"' : ''}${open ? ' data-fit-socket' : ''} title="${t(item.name)}">
         ${open ? `<button type="button" class="socket-fit" data-board-action="fit"
           aria-label="${t('Fit {part}', { part: t(item.name) })}"></button>` : ''}
         <span class="socket-number">${number}</span>${partArt(index)}
-        <strong>${t(item.name)}</strong>
-        <span class="socket-value" ${number === 1 ? ' data-lit="' + board.lamp + '"' : ''}>${installed ? values[index] : t('Socket empty')}</span>
+        <strong class="sr-only">${t(item.name)}</strong>
+        <span class="sr-only socket-value" ${number === 1 ? ' data-lit="' + board.lamp + '"' : ''}>${installed ? values[index] : t('Socket empty')}</span>
       </li>`;
     }).join('');
     root.innerHTML = `
-      ${adventureScene(board, { selected, tested, fitted, part, partArt, buttons: sceneButton, placeable, notice, cue: focusAction || '' })}
-      <div class="adventure-toolrow">
-        <details class="toolbox"${toolbox ? ' open' : ''}>
-          <summary>${t('Open the Glowbox')}</summary>
-          <ol class="bench-board" data-powered="${state.power && attached > 0}" aria-label="${t('Your Glowbox')}">${sockets}</ol>
-          <div class="toolbox-controls">
-            ${state.installed ? control('compare', t(board.unplugged ? 'Reconnect part' : 'Unplug latest part'), { pressed: board.unplugged }) : ''}
-            <span class="bench-progress">${t('{built} of {total} parts fitted', { built: state.installed, total: stageCount })}</span>
-          </div>
-        <div class="bench-controls">
-          ${attached > 0 ? powerPanel(board) : ''}
-          ${attached >= 5 ? screenPanel(board, error) : ''}
-          ${attached >= 4 ? cpuPanel(board) : ''}
-          ${attached >= 3 ? memoryPanel(state) : ''}
-          ${attached >= 2 ? switchesPanel(board) : ''}
-        </div>
-        </details>
+      <div class="adventure-toolbar">
+        <button type="button" class="button inspect-button" data-board-action="toolbox"
+          aria-controls="glowbox-tools" aria-expanded="${toolbox}">${t(toolbox ? 'Close the Glowbox' : 'Open the Glowbox')}</button>
         <details class="field-guide">
           <summary>${t('Field guide')}</summary>
           <div>
@@ -133,22 +120,59 @@ export function mountWorkbench(root, board, lessonLinks) {
             ${state.installed ? control('restart', t('Start a fresh adventure')) : ''}
           </div>
         </details>
+      </div>
+      <div class="adventure-layout" data-tools="${toolbox}">
+        ${adventureScene(board, { selected, tested, fitted, part, partArt, buttons: sceneButton, placeable, notice, cue: focusAction || '' })}
+        <aside id="glowbox-tools" class="toolbox" aria-labelledby="toolbox-title" ${toolbox ? '' : 'hidden'}>
+          <div class="toolbox-heading">
+            <h2 id="toolbox-title">${t('Inside the Glowbox')}</h2>
+            <button type="button" data-board-action="close-toolbox" aria-label="${t('Close the Glowbox')}">×</button>
+          </div>
+          ${toolboxMonitor(board)}
+          <div class="toolbox-scroll">
+            <ol class="bench-board" data-powered="${state.power && attached > 0}" aria-label="${t('Your Glowbox')}">${sockets}</ol>
+            <div class="toolbox-controls">
+              ${state.installed ? control('compare', t(board.unplugged ? 'Reconnect part' : 'Unplug latest part'), { pressed: board.unplugged }) : ''}
+              <span class="bench-progress">${t('{built} of {total} parts fitted', { built: state.installed, total: stageCount })}</span>
+            </div>
+            <div class="bench-controls">
+              ${attached > 0 ? powerPanel(board) : ''}
+              ${attached >= 5 ? screenPanel(board, error) : ''}
+              ${attached >= 4 ? cpuPanel(board) : ''}
+              ${attached >= 3 ? memoryPanel(state) : ''}
+              ${attached >= 2 ? switchesPanel(board) : ''}
+            </div>
+          </div>
+        </aside>
       </div>`;
+    root.querySelector('.toolbox-scroll').scrollTop = oldScroll;
     if (focusAction) {
-      const target = [...root.querySelectorAll(`[data-board-action="${focusAction}"]`)].find(button => button.offsetWidth && !button.disabled);
+      const buttons = [...root.querySelectorAll(`[data-board-action="${focusAction}"]`)];
+      const visible = button => button.offsetWidth && !button.disabled;
+      const target = buttons.find(button => visible(button) && Boolean(button.closest('.toolbox')) === fromToolbox) ||
+        buttons.find(visible);
       const fallback = root.querySelector('.dialogue-controls .scene-button, .machine-face button:not(:disabled)');
       (target || fallback)?.focus({ preventScroll: true });
     }
+  }
+
+  function focusProgram() {
+    const field = root.querySelector('#bench-program');
+    if (!field) return;
+    const scroll = root.querySelector('.toolbox-scroll');
+    field.focus({ preventScroll: true });
+    scroll.scrollTop += field.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 26;
   }
 
   function onClick(event) {
     const button = event.target.closest('[data-board-action]');
     if (!button || !root.contains(button)) return;
     const id = button.dataset.boardAction;
-    toolbox = root.querySelector('.toolbox').open;
-    if (id === 'edit') {
-      root.querySelector('.toolbox').open = true;
-      root.querySelector('#bench-program').focus();
+    const fromToolbox = Boolean(button.closest('.toolbox'));
+    if (id === 'toolbox' || id === 'close-toolbox' || id === 'edit') {
+      toolbox = id === 'edit' || (id === 'toolbox' && !toolbox);
+      render(id === 'edit' ? undefined : toolbox ? 'close-toolbox' : 'toolbox');
+      if (id === 'edit') focusProgram();
       return;
     }
     error = '';
@@ -183,9 +207,9 @@ export function mountWorkbench(root, board, lessonLinks) {
         if (id.startsWith('bit-')) board.flipBit(Number(id.at(-1)));
         else if (id.startsWith('rule-')) board.setRule(id.slice(5));
     }
-    render(id);
-    if (id === 'next') root.querySelector('.adventure-heading').scrollIntoView({ block: 'nearest' });
-    if (error) root.querySelector('#bench-program').focus({ preventScroll: true });
+    if (error) toolbox = true;
+    render(id, fromToolbox);
+    if (error) focusProgram();
   }
 
   function onInput(event) {
@@ -218,11 +242,17 @@ export function mountWorkbench(root, board, lessonLinks) {
     event.preventDefault();
     if (event.dataTransfer.getData(partType) === String(selected) && !board.unplugged && board.attach()) {
       notice = 'Part fitted';
-      toolbox = root.querySelector('.toolbox').open;
-      render('fit');
+      render('fit', Boolean(event.target.closest('.toolbox')));
     }
   }
 
+  function onKeyDown(event) {
+    if (event.key !== 'Escape' || !toolbox || document.querySelector('dialog[open]')) return;
+    toolbox = false;
+    render('toolbox');
+  }
+
+  root.addEventListener('keydown', onKeyDown);
   root.addEventListener('click', onClick);
   root.addEventListener('input', onInput);
   root.addEventListener('dragstart', onDragStart);
@@ -230,12 +260,27 @@ export function mountWorkbench(root, board, lessonLinks) {
   root.addEventListener('drop', onDrop);
   render();
   return () => {
+    root.removeEventListener('keydown', onKeyDown);
     root.removeEventListener('click', onClick);
     root.removeEventListener('input', onInput);
     root.removeEventListener('dragstart', onDragStart);
     root.removeEventListener('dragover', onDragOver);
     root.removeEventListener('drop', onDrop);
   };
+}
+
+function toolboxMonitor(board) {
+  const { state } = board;
+  const preview = board.connected >= 5 && board.drawing;
+  return `<div class="toolbox-monitor" data-lit="${board.lamp}">
+    <div class="monitor-thumb">${preview ? turtleDrawing(board.drawing, null, true) : '<span aria-hidden="true">✦</span>'}</div>
+    <div class="monitor-readouts">
+      <strong>${t(board.lamp ? 'Lamp is lit' : 'Lamp is dark')}</strong>
+      ${board.connected >= 2 ? readout('Live signal', state.power ? board.signal : null) : ''}
+      ${board.connected >= 3 ? readout('Working RAM', state.ram) : ''}
+      ${board.connected >= 4 ? readout('CPU output', state.output) : ''}
+    </div>
+  </div>`;
 }
 
 function powerPanel(board) {
@@ -302,15 +347,15 @@ function screenPanel(board, error) {
       </div>
       <div class="bench-display">${drawing ? turtleDrawing(drawing, null, true) : partArt(4)}</div>
     </div>
-    <div class="bench-readouts">
-      ${readout('Signal in drawing RAM', drawing?.ram[SIGNAL])}
-      ${readout('Accumulator', drawing?.acc)}
-      ${readout('Next instruction', next && formatInstruction(next))}
-    </div>
     <div class="bench-buttons">
       ${control('load-screen', t('Load from CPU output'), { disabled: waiting })}
       ${control('screen-command', t('Step a drawing command'), { disabled: !drawing || drawing.halted })}
       ${control('screen-instruction', t('Step a drawing instruction'), { disabled: !drawing || drawing.halted })}
+    </div>
+    <div class="bench-readouts">
+      ${readout('Signal in drawing RAM', drawing?.ram[SIGNAL])}
+      ${readout('Accumulator', drawing?.acc)}
+      ${readout('Next instruction', next && formatInstruction(next))}
     </div>
     <p id="bench-drawing-status" class="live" role="status">${escapeHTML(error || (waiting ? t('Waiting for a CPU output') :
       drawing?.last ? t('Instruction just run: {instruction}', { instruction: formatInstruction(drawing.last) }) : ''))}</p>`);

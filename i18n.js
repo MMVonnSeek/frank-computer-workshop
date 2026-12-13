@@ -431,6 +431,8 @@ Send Tico forward. Count the stars behind him!|Mande Tico avançar. Conte as est
 Load the trail. It will use the number the clockwork sent.|Carregue o rastro. Ele vai usar o número que a engrenagem enviou.
 Start a fresh adventure|Começar outra aventura
 Start over? This clears the Glowbox and its program on this device.|Recomeçar? Isso apaga a Caixa-Luz e seu programa neste dispositivo.
+Close the Glowbox|Fechar a Caixa-Luz
+Inside the Glowbox|Dentro da Caixa-Luz
 `.trim().split('\n').map(line => line.split('|')));
 
 const commands = {
